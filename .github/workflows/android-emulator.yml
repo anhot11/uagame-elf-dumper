@@ -1,0 +1,213 @@
+name: android-arm64-elf-emulator
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  TARGET_RELEASE: target-libue4-8159e281
+  TARGET_SHA256: 8159e281a4cf5b5e2cec1ee45b8c729b23892babf476bdca62503c45aae0a63b
+
+jobs:
+  build-and-host-verify:
+    name: Build ELF + host baseline verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Android NDK
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+          add-to-path: false
+
+      - name: Build host + Android ELF (arm64-v8a, armeabi-v7a, x86_64)
+        run: make host android NDK="${{ steps.setup-ndk.outputs.ndk-path }}"
+
+      - name: Inspect ELF headers
+        run: |
+          set -euo pipefail
+          for f in build/uedump-arm64-v8a build/uedump-armeabi-v7a build/uedump-x86_64; do
+            echo "### $f"
+            file "$f"
+            readelf -h "$f" | grep -E 'Class:|Type:|Machine:|Entry point'
+            if readelf -l "$f" | grep -q INTERP; then echo "dynamic (has PT_INTERP)"; else echo "static (no PT_INTERP)"; fi
+          done
+
+      - name: Fetch target libUE4.so from release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p target
+          gh release download "$TARGET_RELEASE" --pattern libUE4.so --dir target --clobber
+          echo "$TARGET_SHA256  target/libUE4.so" | sha256sum -c -
+
+      - name: Host dump + independent offset verification
+        run: |
+          set -euo pipefail
+          ./build/uedump target/libUE4.so host_out
+          python3 tools/verify_dump.py target/libUE4.so host_out | tee host_verify.log
+          tar -czf host_out.tar.gz -C host_out dump.cs dump
+
+      - name: Upload binaries and host baseline
+        uses: actions/upload-artifact@v4
+        with:
+          name: uedump-binaries-and-host-baseline
+          path: |
+            build/uedump-arm64-v8a
+            build/uedump-armeabi-v7a
+            build/uedump-x86_64
+            host_out.tar.gz
+            host_verify.log
+          if-no-files-found: error
+
+  emulator-x86_64-kvm:
+    name: Android x86_64 emulator (KVM) - run ELF + verify
+    runs-on: ubuntu-latest
+    needs: build-and-host-verify
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download binaries and host baseline
+        uses: actions/download-artifact@v4
+        with:
+          name: uedump-binaries-and-host-baseline
+
+      - name: Fetch target libUE4.so from release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p target
+          gh release download "$TARGET_RELEASE" --pattern libUE4.so --dir target --clobber
+          echo "$TARGET_SHA256  target/libUE4.so" | sha256sum -c -
+          mkdir -p host_out
+          tar -xzf host_out.tar.gz -C host_out
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Run x86_64 ELF in KVM-accelerated Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          cores: 2
+          ram-size: 3072M
+          disk-size: 4096M
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel on
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb wait-for-device
+            echo "ABI=$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
+            echo "SDK=$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+            adb shell 'uname -m; ls -l /dev/kvm || true'
+            adb push build/uedump-x86_64 /data/local/tmp/uedump
+            adb shell chmod 755 /data/local/tmp/uedump
+            adb push target/libUE4.so /data/local/tmp/libUE4.so
+            adb shell 'cd /data/local/tmp && rm -rf uedump_out && mkdir -p uedump_out && ./uedump libUE4.so uedump_out' 2>&1 | tee emulator_x86_64_run.log
+            adb shell 'cd /data/local/tmp/uedump_out && tar -cf /data/local/tmp/uedump_out.tar dump.cs dump'
+            adb pull /data/local/tmp/uedump_out.tar emulator_x86_64_out.tar
+            mkdir -p emulator_x86_64_out
+            tar -xf emulator_x86_64_out.tar -C emulator_x86_64_out
+            python3 tools/verify_dump.py target/libUE4.so emulator_x86_64_out | tee emulator_x86_64_verify.log
+            diff -r host_out/dump emulator_x86_64_out/dump
+            cmp host_out/dump.cs emulator_x86_64_out/dump.cs
+            echo "HOST_VS_EMULATOR_X86_64=IDENTICAL"
+
+      - name: Upload x86_64 emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-x86_64-evidence
+          path: |
+            emulator_x86_64_run.log
+            emulator_x86_64_verify.log
+            emulator_x86_64_out.tar
+          if-no-files-found: warn
+
+  emulator-arm64:
+    name: Android arm64-v8a emulator - run ARM64 ELF + verify
+    runs-on: ubuntu-latest
+    needs: build-and-host-verify
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download binaries and host baseline
+        uses: actions/download-artifact@v4
+        with:
+          name: uedump-binaries-and-host-baseline
+
+      - name: Fetch target libUE4.so from release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p target
+          gh release download "$TARGET_RELEASE" --pattern libUE4.so --dir target --clobber
+          echo "$TARGET_SHA256  target/libUE4.so" | sha256sum -c -
+          mkdir -p host_out
+          tar -xzf host_out.tar.gz -C host_out
+
+      - name: Enable KVM (host)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Run arm64-v8a ELF in Android ARM64 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: arm64-v8a
+          profile: pixel_2
+          cores: 2
+          ram-size: 3072M
+          disk-size: 4096M
+          emulator-boot-timeout: 2400
+          disable-linux-hw-accel: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb wait-for-device
+            echo "ABI=$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
+            echo "SDK=$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+            adb shell 'uname -m'
+            adb push build/uedump-arm64-v8a /data/local/tmp/uedump
+            adb shell chmod 755 /data/local/tmp/uedump
+            adb push target/libUE4.so /data/local/tmp/libUE4.so
+            adb shell 'cd /data/local/tmp && rm -rf uedump_out && mkdir -p uedump_out && ./uedump libUE4.so uedump_out' 2>&1 | tee emulator_arm64_run.log
+            adb shell 'cd /data/local/tmp/uedump_out && tar -cf /data/local/tmp/uedump_out.tar dump.cs dump'
+            adb pull /data/local/tmp/uedump_out.tar emulator_arm64_out.tar
+            mkdir -p emulator_arm64_out
+            tar -xf emulator_arm64_out.tar -C emulator_arm64_out
+            python3 tools/verify_dump.py target/libUE4.so emulator_arm64_out | tee emulator_arm64_verify.log
+            diff -r host_out/dump emulator_arm64_out/dump
+            cmp host_out/dump.cs emulator_arm64_out/dump.cs
+            echo "HOST_VS_EMULATOR_ARM64=IDENTICAL"
+
+      - name: Upload arm64 emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-arm64-evidence
+          path: |
+            emulator_arm64_run.log
+            emulator_arm64_verify.log
+            emulator_arm64_out.tar
+          if-no-files-found: warn

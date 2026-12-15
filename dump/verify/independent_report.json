@@ -1,0 +1,37 @@
+{
+  "checks": {
+    "android_rela_verified": 2196944,
+    "class_files": 4844,
+    "class_files_verified": 4844,
+    "dump_cs_data_lines_verified": 94134,
+    "layout_constants_verified": 6,
+    "names_rows": 92793,
+    "names_verified": 92793,
+    "names_xref_aggregate_verified": 92793,
+    "offset_audit_rows": 94134,
+    "sections_verified": 23,
+    "strings_rows": 134738,
+    "strings_verified": 134738,
+    "symbols_verified": 1319,
+    "xref_rows": 4116,
+    "xrefs_verified": 4116
+  },
+  "dump_cs_data_lines": 94134,
+  "dump_cs_lines": 94193,
+  "dump_cs_sha256": "ee51c16c2a9c51465a2e9f9ec9302d6184ea21d1fe757953684be41feae14b26",
+  "errors": [],
+  "kind_counts": {
+    "Delegate": 1543,
+    "Function": 26767,
+    "Identifier": 55318,
+    "Property": 5864,
+    "Section": 22,
+    "Symbol": 1319,
+    "Type": 3301
+  },
+  "ok": true,
+  "target": "target/libUE4.so",
+  "target_sha256": "8159e281a4cf5b5e2cec1ee45b8c729b23892babf476bdca62503c45aae0a63b",
+  "target_size": 288623784,
+  "verifier": "tools/verify_dump.py"
+}

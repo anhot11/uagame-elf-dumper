@@ -1,0 +1,5 @@
+section,type,count
+.rela.plt,0x402,1130
+.rela.dyn(ANDROID_RELA/APS2),0x101,11428
+.rela.dyn(ANDROID_RELA/APS2),0x401,54
+.rela.dyn(ANDROID_RELA/APS2),0x403,2185462

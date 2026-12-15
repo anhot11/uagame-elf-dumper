@@ -1,0 +1,16 @@
+# local target APK (1.88 GB) and target binary (288 MB, fetched from GitHub release in CI)
+*.apk
+/target/
+# local APK extraction workspace
+/work/
+# local build outputs
+/build/
+/out_local/
+/host_out/
+/host_out.tar.gz
+/emulator_*_out/
+/emulator_*_out.tar
+/*.log
+# python
+__pycache__/
+*.pyc

@@ -1,0 +1,13 @@
+ELF Header
+  file: target/libUE4.so
+  size: 288623784
+  sha256: 8159e281a4cf5b5e2cec1ee45b8c729b23892babf476bdca62503c45aae0a63b
+  class: ELF64
+  data: little-endian
+  type: 3 (ET_DYN)
+  machine: 183 (AArch64)
+  entry: 0x0
+  phoff: 0x40 phentsize: 56 phnum: 14
+  shoff: 0x113406e8 shentsize: 64 shnum: 23 shstrndx: 22
+  flags: 0x0
+  sections: 23 segments: 14 symbols: 1319
