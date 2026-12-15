@@ -109,7 +109,7 @@ Resumen de la auditoría local (`dump/verify/independent_report.json`):
 | Relocalizaciones `ANDROID_RELA` APS2 decodificadas | 2,196,944 |
 | `DT_RELACOUNT` | 2,185,430 |
 | `R_AARCH64_RELATIVE` decodificadas | 2,185,462 (delta 32 vs `DT_RELACOUNT`; se reporta tal cual) |
-| `dump.cs` SHA-256 | `ee51c16c2a9c51465a2e9f9ec9302d6184ea21d1fe757953684be41feae14b26` |
+| `dump.cs` SHA-256 | `8b6058954e282635ce318b480fed9231bcff0ba7b392c7b709cb69379422e7d0` |
 | `libUE4.so` SHA-256 | `8159e281a4cf5b5e2cec1ee45b8c729b23892babf476bdca62503c45aae0a63b` |
 
 Clasificación de nombres (inferida por convención de nombres UE4; `Delegate` por sufijo `__DelegateSignature`):

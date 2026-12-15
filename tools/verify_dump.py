@@ -580,19 +580,19 @@ def main():
             rel = os.path.relpath(p, outdir).replace("\\", "/")
             h = hashlib.sha256(open(p, "rb").read()).hexdigest()
             entries.append((h, rel))
-    h = hashlib.sha256(open(dump_cs, "rb").read()).hexdigest()
-    entries.append((h, "dump.cs"))
+    dump_cs_hash = hashlib.sha256(open(dump_cs, "rb").read()).hexdigest()
+    entries.append((dump_cs_hash, "dump.cs"))
     entries.sort(key=lambda x: x[1])
     with open(checksum_path, "w", encoding="utf-8", newline="\n") as f:
-        for h, rel in entries:
-            f.write(f"{h}  {rel}\n")
+        for entry_hash, rel in entries:
+            f.write(f"{entry_hash}  {rel}\n")
 
     report = dict(
         verifier="tools/verify_dump.py",
         target=elf_path,
         target_size=len(elf.data),
         target_sha256=elf.sha256,
-        dump_cs_sha256=h,
+        dump_cs_sha256=dump_cs_hash,
         dump_cs_lines=len(lines),
         dump_cs_data_lines=data_lines,
         kind_counts=dict(kind_counts),
