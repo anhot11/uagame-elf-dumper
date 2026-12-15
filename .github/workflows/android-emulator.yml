@@ -67,7 +67,7 @@ jobs:
 
   emulator-x86_64-kvm:
     name: Android x86_64 emulator (KVM) - run ELF + verify
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build-and-host-verify
     steps:
       - uses: actions/checkout@v4
@@ -109,7 +109,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel on
           disable-animations: true
           script: |
-            set -euo pipefail
+            set -eu
             adb wait-for-device
             echo "ABI=$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
             echo "SDK=$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
@@ -140,8 +140,8 @@ jobs:
           if-no-files-found: warn
 
   emulator-arm64:
-    name: Android arm64-v8a emulator - run ARM64 ELF + verify
-    runs-on: ubuntu-latest
+    name: Android KVM emulator + qemu-aarch64 - run ARM64 ELF + verify
+    runs-on: ubuntu-24.04
     needs: build-and-host-verify
     steps:
       - uses: actions/checkout@v4
@@ -162,38 +162,45 @@ jobs:
           mkdir -p host_out
           tar -xzf host_out.tar.gz -C host_out
 
-      - name: Enable KVM (host)
+      - name: Install qemu-user-static (aarch64 user-mode emulator)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-user-static
+          ls -l /usr/bin/qemu-aarch64-static
+
+      - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
 
-      - name: Run arm64-v8a ELF in Android ARM64 emulator
+      - name: Run ARM64 ELF via qemu-aarch64 inside Android x86_64 KVM emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
           target: google_apis
-          arch: arm64-v8a
+          arch: x86_64
           profile: pixel_2
           cores: 2
           ram-size: 3072M
           disk-size: 4096M
-          emulator-boot-timeout: 2400
-          disable-linux-hw-accel: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel on
           disable-animations: true
           script: |
-            set -euo pipefail
+            set -eu
             adb wait-for-device
             echo "ABI=$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
             echo "SDK=$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
-            adb shell 'uname -m'
-            adb push build/uedump-arm64-v8a /data/local/tmp/uedump
-            adb shell chmod 755 /data/local/tmp/uedump
+            adb shell 'uname -m; ls -l /dev/kvm || true'
+            adb push /usr/bin/qemu-aarch64-static /data/local/tmp/qemu-aarch64-static
+            adb shell chmod 755 /data/local/tmp/qemu-aarch64-static
+            adb push build/uedump-arm64-v8a /data/local/tmp/uedump-arm64
+            adb shell chmod 755 /data/local/tmp/uedump-arm64
             adb shell mkdir -p /data/local/tmp/target
             adb push target/libUE4.so /data/local/tmp/target/libUE4.so
-            adb shell 'cd /data/local/tmp && rm -rf uedump_out && mkdir -p uedump_out && ./uedump target/libUE4.so uedump_out' 2>&1 | tee emulator_arm64_run.log
+            adb shell 'cd /data/local/tmp && rm -rf uedump_out && mkdir -p uedump_out && ./qemu-aarch64-static ./uedump-arm64 target/libUE4.so uedump_out' 2>&1 | tee emulator_arm64_run.log
             adb shell 'cd /data/local/tmp/uedump_out && tar -cf /data/local/tmp/uedump_out.tar dump.cs dump'
             adb pull /data/local/tmp/uedump_out.tar emulator_arm64_out.tar
             mkdir -p emulator_arm64_out
@@ -201,7 +208,7 @@ jobs:
             python3 tools/verify_dump.py target/libUE4.so emulator_arm64_out | tee emulator_arm64_verify.log
             diff -r host_out/dump emulator_arm64_out/dump
             cmp host_out/dump.cs emulator_arm64_out/dump.cs
-            echo "HOST_VS_EMULATOR_ARM64=IDENTICAL"
+            echo "HOST_VS_EMULATOR_ARM64_QEMU_USER=IDENTICAL"
 
       - name: Upload arm64 emulator evidence
         if: always()

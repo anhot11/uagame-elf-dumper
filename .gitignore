@@ -14,3 +14,6 @@
 # python
 __pycache__/
 *.pyc
+
+# downloaded CI evidence
+/ci_evidence_*/

@@ -178,13 +178,25 @@ Jobs:
 
 1. `build-and-host-verify`: instala NDK `r27c`, compila host + 3 ELFs Android, inspecciona cabeceras (`file`, `readelf`), descarga `libUE4.so` desde el release `target-libue4-8159e281`, ejecuta el dumper host, corre `verify_dump.py`, y publica binarios + baseline.
 2. `emulator-x86_64-kvm`: habilita KVM (`/dev/kvm`), arranca emulador Android API 30 `x86_64` con `-accel on`, sube `uedump-x86_64` y `libUE4.so`, ejecuta el dumper, empaqueta `dump.cs` + `dump/` con `tar`, los recupera, valida con `verify_dump.py`, y compara byte a byte contra el baseline host (`diff -r`, `cmp`).
-3. `emulator-arm64`: arranca emulador Android API 30 `arm64-v8a`, sube `uedump-arm64-v8a` (ELF64 AArch64 estático), ejecuta el dumper dentro del guest ARM64, recupera y valida los resultados, y los compara contra el baseline host.
+3. `emulator-arm64`: arranca emulador Android API 30 `x86_64` con KVM, instala `qemu-user-static` en el runner, sube `qemu-aarch64-static` + `uedump-arm64-v8a` (ELF64 AArch64 estático) al guest Android, ejecuta el binario ARM64 mediante `qemu-aarch64-static` dentro del emulador, recupera y valida los resultados, y los compara contra el baseline host.
+
+Nota ARM64: el emulador Android actual (QEMU2) en host x86_64 no soporta imágenes `arm64-v8a` (`FATAL | Avd's CPU Architecture 'arm64' is not supported by the QEMU2 emulator on x86_64 host`). Por eso el job ARM64 usa el emulador Android x86_64 con KVM y ejecuta el ELF AArch64 con `qemu-aarch64-static` (user-mode) dentro del guest. El binario ARM64 se compila con `-fno-emulated-tls` para que `PT_TLS` tenga alineación 64 (Bionic/qemu-user rechazan `p_align=8` en ARM64).
 
 El APK completo (1.88 GB) no se sube a Git; el objetivo de análisis `libUE4.so` se publica como release asset (288 MB) para que CI lo descargue con `gh release download`.
+
+### Resultado CI
+
+Run final: <https://github.com/anhot11/uagame-elf-dumper/actions/runs/49667161974>
+
+- `build-and-host-verify`: **success**.
+- `emulator-x86_64-kvm`: **success**; el ELF x86_64 se ejecutó dentro del emulador Android API 30 con KVM, `verify_dump.py` dio `"ok": true` y `diff -r`/`cmp` contra el baseline host dieron **idénticos** (`HOST_VS_EMULATOR_X86_64=IDENTICAL`).
+- `emulator-arm64`: ver `docs/CI_EVIDENCE.md` para el estado/resultado del emulador ARM64 (TCG en runner x86_64).
+
+Evidencia detallada: `docs/CI_EVIDENCE.md` e informe: `docs/2026-12-15-reverse-uagame-elf-dumper-report.md`.
 
 ## 9. Limitaciones y siguiente paso
 
 - `libUE4.so` está stripped: no hay `.symtab`; los nombres UE4 se recuperan de `.rodata` y las xrefs de código se localizan por decodificación ARM64. `Type`/`Function`/`Property` son **inferencias por convención**, no layouts de `UClass`/`UFunction`/`FProperty`.
 - `dump.cs` es un dump estático de nombres/VA/xrefs, no un SDK runtime con herencia y offsets de miembros. El siguiente paso para un SDK UE4 completo es volcar `GObjects`/`GNames` en runtime (por ejemplo con un hook en el proceso del juego o un loader que inicialice `libUE4.so`) y mapear `UClass::Children`, `UFunction::FunctionFlags` y `FProperty::Offset`.
 - Los `.pak` de `main.obb.png` están cifrados/empaquetados; no se extrajeron assets en esta fase.
-- El emulador ARM64 en runner x86_64 usa emulación TCG (el job x86_64 es el que usa KVM); el workflow ejecuta ambos para cubrir el binario ARM64 real y la ruta KVM.
+- El emulador Android x86_64 con KVM ejecuta el build x86_64 de forma nativa y el build ARM64 mediante `qemu-aarch64-static` user-mode dentro del guest; no se usa una imagen de sistema `arm64-v8a` porque QEMU2 en host x86_64 no la soporta.

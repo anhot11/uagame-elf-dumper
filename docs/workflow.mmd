@@ -1,0 +1,17 @@
+flowchart TD
+  A["APK objetivo 1.88 GB"] --> B["Triage: aapt + zipfile"]
+  B --> C["libUE4.so 288 MB (ELF64 AArch64)"]
+  B --> D["main.obb.png (ZIP con 4 .pak)"]
+  C --> E["uedump: parser ELF + strings + xrefs ARM64"]
+  E --> F["dump.cs + dump/ (4,872 archivos)"]
+  F --> G["tools/verify_dump.py (auditoría independiente)"]
+  G --> H{"0 mismatches?"}
+  H -- "sí" --> I["GitHub Actions: build-and-host-verify"]
+  H -- "no" --> J["Corregir dumper y regenerar"]
+  J --> E
+  I --> K["Emulador x86_64 + KVM (-accel on)"]
+  I --> L["Emulador arm64-v8a (ELF ARM64 real)"]
+  K --> M["adb push + ejecución + tar + pull"]
+  L --> M
+  M --> N["verify_dump.py + diff/cmp vs baseline host"]
+  N --> O["Artefactos: logs, tar, reportes"]
