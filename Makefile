@@ -24,7 +24,9 @@ endif
 
 TOOLCHAIN := $(NDK)/toolchains/llvm/prebuilt/$(HOST_TAG)/bin
 NDK_CXX := $(TOOLCHAIN)/clang++
-NDK_FLAGS := -static -O2 -std=c++17 -Wall -Wextra -Wno-unused-function
+# -fno-emulated-tls gives a real PT_TLS with 64-byte alignment on arm64
+# (Bionic/qemu-user reject underaligned TLS segments on ARM64).
+NDK_FLAGS := -static -O2 -std=c++17 -Wall -Wextra -Wno-unused-function -fno-emulated-tls
 
 .PHONY: all host android clean
 

@@ -35,6 +35,11 @@
 using std::string;
 using std::vector;
 
+// Force a 64-byte aligned PT_TLS segment. Android ARM64 Bionic requires TLS
+// alignment >= 64; static NDK binaries otherwise get p_align=8 and can be
+// rejected by Bionic/qemu-user ("TLS segment is underaligned").
+alignas(64) thread_local volatile unsigned char g_tls_align_pad = 0;
+
 // ---------------------------------------------------------------------------
 // small utilities
 // ---------------------------------------------------------------------------
@@ -674,6 +679,7 @@ struct AuditRow {
 
 int main(int argc, char** argv) {
     try {
+        (void)g_tls_align_pad;
         if (argc < 3) {
             std::cerr << "usage: uedump <elf-file> <output-dir>\n";
             return 2;
