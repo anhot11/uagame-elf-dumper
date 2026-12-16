@@ -186,11 +186,11 @@ El APK completo (1.88 GB) no se sube a Git; el objetivo de análisis `libUE4.so`
 
 ### Resultado CI
 
-Run final: <https://github.com/anhot11/uagame-elf-dumper/actions/runs/49667161974>
+Run final: <https://github.com/anhot11/uagame-elf-dumper/actions/runs/49679093855> (3/3 jobs **success**)
 
 - `build-and-host-verify`: **success**.
 - `emulator-x86_64-kvm`: **success**; el ELF x86_64 se ejecutó dentro del emulador Android API 30 con KVM, `verify_dump.py` dio `"ok": true` y `diff -r`/`cmp` contra el baseline host dieron **idénticos** (`HOST_VS_EMULATOR_X86_64=IDENTICAL`).
-- `emulator-arm64`: ver `docs/CI_EVIDENCE.md` para el estado/resultado del emulador ARM64 (TCG en runner x86_64).
+- `emulator-arm64`: **success**; el ELF ARM64 (`uedump-arm64-v8a`) se ejecutó con `qemu-aarch64-static` dentro del emulador Android x86_64 con KVM, `verify_dump.py` dio `"ok": true` y `diff -r`/`cmp` contra el baseline host dieron **idénticos** (`HOST_VS_EMULATOR_ARM64_QEMU_USER=IDENTICAL`).
 
 Evidencia detallada: `docs/CI_EVIDENCE.md` e informe: `docs/2026-12-15-reverse-uagame-elf-dumper-report.md`.
 

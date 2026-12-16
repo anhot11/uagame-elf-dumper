@@ -17,3 +17,4 @@ __pycache__/
 
 # downloaded CI evidence
 /ci_evidence_*/
+/ci_final_*/

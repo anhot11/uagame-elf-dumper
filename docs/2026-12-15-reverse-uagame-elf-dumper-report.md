@@ -99,7 +99,7 @@ Workflow: `.github/workflows/android-emulator.yml`.
 - Job `emulator-x86_64-kvm`: KVM (`/dev/kvm`), emulador API 30 `x86_64` con `-accel on`, ejecución de `uedump-x86_64`, `tar` + `adb pull`, `verify_dump.py`, `diff -r` y `cmp` contra baseline host.
 - Job `emulator-arm64`: emulador API 30 `x86_64` con KVM + `qemu-aarch64-static` user-mode dentro del guest Android; ejecución de `uedump-arm64-v8a` (ELF64 AArch64 estático), mismas validaciones y comparación byte a byte. Se usa `qemu-aarch64-static` porque el emulador QEMU2 en host x86_64 rechaza imágenes de sistema `arm64-v8a`; el binario ARM64 se compila con `-fno-emulated-tls` para forzar `PT_TLS` con alineación 64.
 
-Resultado de la ejecución CI: ver `docs/CI_EVIDENCE.md` (se actualiza con el run ID, conclusiones y logs).
+Resultado final CI: run `49679093855` (<https://github.com/anhot11/uagame-elf-dumper/actions/runs/49679093855>), **3/3 jobs success** (`build-and-host-verify`, `emulator-x86_64-kvm`, `emulator-arm64`). Evidencia y logs: `docs/CI_EVIDENCE.md`.
 
 ## 7. Limitaciones
 
