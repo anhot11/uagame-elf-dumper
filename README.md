@@ -186,7 +186,7 @@ El APK completo (1.88 GB) no se sube a Git; el objetivo de análisis `libUE4.so`
 
 ### Resultado CI
 
-Run final: <https://github.com/anhot11/uagame-elf-dumper/actions/runs/49679093855> (3/3 jobs **success**)
+Run final: <https://github.com/anhot11/uagame-elf-dumper/actions/runs/49680821308> (3/3 jobs **success**)
 
 - `build-and-host-verify`: **success**.
 - `emulator-x86_64-kvm`: **success**; el ELF x86_64 se ejecutó dentro del emulador Android API 30 con KVM, `verify_dump.py` dio `"ok": true` y `diff -r`/`cmp` contra el baseline host dieron **idénticos** (`HOST_VS_EMULATOR_X86_64=IDENTICAL`).

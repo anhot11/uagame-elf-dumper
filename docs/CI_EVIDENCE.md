@@ -4,9 +4,9 @@ Workflow: `.github/workflows/android-emulator.yml`
 
 ## Run final
 
-- Run ID: `49679093855`
-- URL: <https://github.com/anhot11/uagame-elf-dumper/actions/runs/49679093855>
-- Commit: `f59ff61` (`Run ARM64 ELF via qemu-aarch64 in KVM Android emulator; document CI`)
+- Run ID: `49680821308`
+- URL: <https://github.com/anhot11/uagame-elf-dumper/actions/runs/49680821308>
+- Commit: `f4cfda5` (`Compute checksums after final independent report`)
 - Resultado global: **success** (3/3 jobs)
 
 ### Job `build-and-host-verify`
@@ -62,4 +62,4 @@ Workflow: `.github/workflows/android-emulator.yml`
 
 - El emulador Android actual (QEMU2) en host x86_64 no soporta imágenes de sistema `arm64-v8a`: `FATAL | Avd's CPU Architecture 'arm64' is not supported by the QEMU2 emulator on x86_64 host`. El job ARM64 usa por eso el emulador x86_64 con KVM + `qemu-aarch64-static` user-mode dentro del guest.
 - Un primer binario ARM64 estático con `PT_TLS p_align=8` fue rechazado por Bionic/qemu-user (`executable's TLS segment is underaligned ... needs to be at least 64 for ARM64 Bionic`); se corrigió con `-fno-emulated-tls` y un `thread_local alignas(64)`.
-- El run `49667161974` tenía `build-and-host-verify` y `emulator-x86_64-kvm` en success, pero `emulator-arm64` falló por el timeout de la imagen ARM64 no soportada. El run `49679093855` es el final con los 3 jobs en success.
+- El run `49667161974` tenía `build-and-host-verify` y `emulator-x86_64-kvm` en success, pero `emulator-arm64` falló por el timeout de la imagen ARM64 no soportada. El run `49679093855` fue el primer run con los 3 jobs en success; el run final `49680821308` repite los 3 jobs en success con el verificador de checksums corregido.
