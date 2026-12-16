@@ -568,25 +568,7 @@ def main():
     if len(arows) != data_lines:
         fail(f"offset_audit.csv rows {len(arows)} != dump.cs data lines {data_lines}")
 
-    # --- checksums ---
-    checksum_path = os.path.join(dumpdir, "verify", "checksums.sha256")
-    entries = []
-    for root, dirs, files in os.walk(dumpdir):
-        dirs.sort()
-        for fn in sorted(files):
-            p = os.path.join(root, fn)
-            if os.path.abspath(p) == os.path.abspath(checksum_path):
-                continue
-            rel = os.path.relpath(p, outdir).replace("\\", "/")
-            h = hashlib.sha256(open(p, "rb").read()).hexdigest()
-            entries.append((h, rel))
     dump_cs_hash = hashlib.sha256(open(dump_cs, "rb").read()).hexdigest()
-    entries.append((dump_cs_hash, "dump.cs"))
-    entries.sort(key=lambda x: x[1])
-    with open(checksum_path, "w", encoding="utf-8", newline="\n") as f:
-        for entry_hash, rel in entries:
-            f.write(f"{entry_hash}  {rel}\n")
-
     report = dict(
         verifier="tools/verify_dump.py",
         target=elf_path,
@@ -600,9 +582,29 @@ def main():
         errors=errors,
         ok=(len(errors) == 0),
     )
-    with open(os.path.join(dumpdir, "verify", "independent_report.json"), "w", encoding="utf-8", newline="\n") as f:
+    report_path = os.path.join(dumpdir, "verify", "independent_report.json")
+    with open(report_path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(report, f, indent=2, sort_keys=True)
         f.write("\n")
+
+    # --- checksums (computed after the report is final, so the report hash is current) ---
+    checksum_path = os.path.join(dumpdir, "verify", "checksums.sha256")
+    entries = []
+    for root, dirs, files in os.walk(dumpdir):
+        dirs.sort()
+        for fn in sorted(files):
+            p = os.path.join(root, fn)
+            if os.path.abspath(p) == os.path.abspath(checksum_path):
+                continue
+            rel = os.path.relpath(p, outdir).replace("\\", "/")
+            h = hashlib.sha256(open(p, "rb").read()).hexdigest()
+            entries.append((h, rel))
+    entries.append((dump_cs_hash, "dump.cs"))
+    entries.sort(key=lambda x: x[1])
+    with open(checksum_path, "w", encoding="utf-8", newline="\n") as f:
+        for entry_hash, rel in entries:
+            f.write(f"{entry_hash}  {rel}\n")
+
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0 if not errors else 1
 
